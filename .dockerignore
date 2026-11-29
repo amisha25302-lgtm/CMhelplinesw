@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Raw / Sensitive spreadsheets
+*.xlsx
+*.xls
+*.csv
+ComplaintReports*
+data/*.xlsx
+data/*.xls
+data/*.csv
+data/*raw*.geojson
+
+# Git & OS
+.git/
+.gitignore
+.DS_Store

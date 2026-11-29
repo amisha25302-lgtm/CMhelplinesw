@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+
+# Streamlit local state & secrets
+.streamlit/secrets.toml
+
+# HIDE RAW DATA & SENSITIVE SPREADSHEETS
+# Raw Excel and CSV files containing citizen complaints or PII are strictly ignored
+*.xlsx
+*.xls
+*.csv
+ComplaintReports*
+data/*.xlsx
+data/*.xls
+data/*.csv
+data/*raw*.geojson
+data/*candidate*.geojson
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
