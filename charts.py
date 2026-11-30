@@ -269,188 +269,162 @@ def chart_intake_trend(
     return fig
 
 
-def chart_monthly_feedback_trend(
-    df: pd.DataFrame,
-    freq: str = "M",
-    bar_mode: str = "overlay",
-    lang: str = "en",
-) -> go.Figure:
-    """Executive Dual-Axis Combo Chart: Intake Volume vs. Positive Feedback & Special Closed Rates.
-
-    Mirrors leadership review format showing Total Complaints, Special Closed counts,
-    and the trends of Positive Feedback Rate % and Special Closed Rate % among disposed cases.
-    """
-    trend_df = df.dropna(subset=["Complaint Date Parsed"]).copy()
-    if lang == "hi":
-        freq_title = "मासिक" if freq == "M" else "साप्ताहिक"
-        default_title = f"{freq_title}, Special Closed, Positive Feedback दर एवं Special Closed दर"
-    else:
-        freq_title = "Monthly" if freq == "M" else "Weekly"
-        default_title = f"{freq_title} Intake, Special Closed, Positive Feedback Rate & Special Closed Rate"
-
-    if trend_df.empty:
-        return _style_fig(go.Figure(), default_title, height=450)
-
-    trend_df["Period"] = trend_df["Complaint Date Parsed"].dt.to_period(freq)
-
-    grp = (
-        trend_df.groupby("Period")
-        .agg(
-            Total=("Token Number", "count"),
-            Pos=("Is Positive Closed", "sum"),
-            Spec=("Is Special Closed", "sum"),
-            Resolved=("Is Feedback Pending", "sum"),
-            Pending=("Is Pending", "sum"),
-        )
-        .reset_index()
+def chart_monthly_feedback_quality_trend(df: pd.DataFrame, lang: str = "en") -> go.Figure:
+    """Monthly dual-axis chart: Received Volume, Special Closed Volume, Positive Feedback Rate %, Special Closed Rate %."""
+    work = df.dropna(subset=["Complaint Date Parsed"]).copy()
+    title = (
+        "मासिक स्पेशल क्लोज्ड, संतुष्ट फीडबैक दर एवं स्पेशल क्लोज्ड दर"
+        if lang == "hi"
+        else "Monthly Complaints, Special Closed, Positive Feedback Rate & Special Closed Rate"
     )
+    if work.empty:
+        return _style_fig(go.Figure(), title, height=450)
 
-    grp["Disposed"] = grp["Pos"] + grp["Spec"]
-    grp["Pos_Rate"] = (grp["Pos"] / grp["Disposed"].replace(0, pd.NA) * 100).fillna(0.0).round(1)
-    grp["Spec_Rate"] = (grp["Spec"] / grp["Disposed"].replace(0, pd.NA) * 100).fillna(0.0).round(1)
-    grp = grp.sort_values("Period").reset_index(drop=True)
+    work["Period"] = work["Complaint Date Parsed"].dt.to_period("M")
 
-    month_hi = {
-        1: "जनवरी", 2: "फ़रवरी", 3: "मार्च", 4: "अप्रैल", 5: "मई", 6: "जून",
+    months_hi = {
+        1: "जनवरी", 2: "फरवरी", 3: "मार्च", 4: "अप्रैल", 5: "मई", 6: "जून",
         7: "जुलाई", 8: "अगस्त", 9: "सितंबर", 10: "अक्टूबर", 11: "नवंबर", 12: "दिसंबर"
     }
 
-    if freq == "M":
-        if lang == "hi":
-            grp["Label"] = grp["Period"].apply(lambda p: f"{month_hi.get(p.month, str(p.month))}")
-        else:
-            grp["Label"] = grp["Period"].apply(lambda p: p.strftime("%b %Y"))
-    else:
-        if lang == "hi":
-            grp["Label"] = grp["Period"].apply(lambda p: f"सप्ताह {p.start_time.strftime('%d %b')}")
-        else:
-            grp["Label"] = grp["Period"].apply(lambda p: f"Wk {p.start_time.strftime('%d %b')}")
+    data = []
+    for p, g in work.groupby("Period"):
+        tot = len(g)
+        pos = int(g["Is Positive Closed"].sum())
+        spec = int(g["Is Special Closed"].sum())
+        disp = pos + spec
+        pos_rate = round(pos / disp * 100, 1) if disp else 0.0
+        spec_rate = round(spec / disp * 100, 1) if disp else 0.0
+
+        m_num = p.month
+        month_label = months_hi.get(m_num, str(p)) if lang == "hi" else p.strftime("%b %Y")
+
+        data.append({
+            "Period": p,
+            "Month_Label": month_label,
+            "Total": tot,
+            "Special_Closed": spec,
+            "Positive_Closed": pos,
+            "Disposed": disp,
+            "Positive_Rate": pos_rate,
+            "Special_Rate": spec_rate,
+        })
+
+    m_df = pd.DataFrame(data).sort_values("Period")
 
     fig = make_subplots(specs=[[{"secondary_y": True}]])
 
-    label_received = "प्राप्त शिकायतें" if lang == "hi" else "Total Inflow"
-    label_special = "Special Closed"
+    label_received = "प्राप्त शिकायतें" if lang == "hi" else "Received Complaints"
+    label_spec_vol = "Special Closed" if lang == "hi" else "Special Closed"
     label_pos_rate = "Positive Feedback दर (निराकृत में %)" if lang == "hi" else "Positive Feedback Rate (% of Disposed)"
     label_spec_rate = "Special Closed दर (निराकृत में %)" if lang == "hi" else "Special Closed Rate (% of Disposed)"
 
-    is_overlay = bar_mode == "overlay"
-    width_outer = 0.52 if is_overlay else None
-    width_inner = 0.32 if is_overlay else None
-
-    # Hover data packing
-    customdata = grp[["Total", "Disposed", "Pos", "Pos_Rate", "Spec", "Spec_Rate", "Pending"]].values
-
-    hovertemplate_base = (
-        "<b>%{x}</b><br>"
-        + ("📥 प्राप्त शिकायतें: <b>%{customdata[0]:,}</b><br>" if lang == "hi" else "📥 Total Inflow: <b>%{customdata[0]:,}</b><br>")
-        + ("✅ कुल निराकृत: <b>%{customdata[1]:,}</b><br>" if lang == "hi" else "✅ Total Disposed: <b>%{customdata[1]:,}</b><br>")
-        + ("🟢 Positive Feedback: <b>%{customdata[2]:,} (%{customdata[3]:.1f}%)</b><br>" if lang == "hi" else "🟢 Positive Feedback: <b>%{customdata[2]:,} (%{customdata[3]:.1f}%)</b><br>")
-        + ("🟣 Special Closed: <b>%{customdata[4]:,} (%{customdata[5]:.1f}%)</b><br>" if lang == "hi" else "🟣 Special Closed: <b>%{customdata[4]:,} (%{customdata[5]:.1f}%)</b><br>")
-        + ("⏳ सक्रिय लंबित: <b>%{customdata[6]:,}</b><extra></extra>" if lang == "hi" else "⏳ Active Pending: <b>%{customdata[6]:,}</b><extra></extra>")
-    )
-
-    # Trace 1: Total Received Complaints Bar
+    # Bar 1: Total Received Complaints
     fig.add_trace(
         go.Bar(
-            x=grp["Label"],
-            y=grp["Total"],
+            x=m_df["Month_Label"],
+            y=m_df["Total"],
             name=label_received,
-            marker_color="#93C5FD",
-            marker_line=dict(color="#3B82F6", width=1.2),
-            opacity=0.65 if is_overlay else 0.85,
-            width=width_outer,
-            text=[f"{int(v):,}" for v in grp["Total"]],
+            marker_color="rgba(147, 197, 253, 0.70)",
+            marker_line_color="#2563EB",
+            marker_line_width=1.2,
+            text=[f"{v:,}" for v in m_df["Total"]],
             textposition="outside",
             cliponaxis=False,
-            customdata=customdata,
-            hovertemplate=hovertemplate_base,
+            hovertemplate="<b>%{x}</b><br>" + f"{label_received}: " + "<b>%{y:,}</b><extra></extra>",
         ),
         secondary_y=False,
     )
 
-    # Trace 2: Special Closed Bar
+    # Bar 2: Special Closed Count
     fig.add_trace(
         go.Bar(
-            x=grp["Label"],
-            y=grp["Spec"],
-            name=label_special,
-            marker_color="#C2410C",
-            marker_line=dict(color="#9A3412", width=1),
-            width=width_inner,
-            text=[f"{int(v):,}" for v in grp["Spec"]],
-            textposition="inside" if is_overlay else "outside",
-            textfont=dict(color="#FFFFFF" if is_overlay else "#C2410C", size=11, family="Inter, sans-serif"),
-            customdata=customdata,
-            hovertemplate=hovertemplate_base,
+            x=m_df["Month_Label"],
+            y=m_df["Special_Closed"],
+            name=label_spec_vol,
+            marker_color="#334155",
+            marker_line_color="#0F172A",
+            marker_line_width=1.2,
+            text=[f"{v:,}" for v in m_df["Special_Closed"]],
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="<b>%{x}</b><br>" + f"{label_spec_vol}: " + "<b>%{y:,}</b><extra></extra>",
         ),
         secondary_y=False,
     )
 
-    # Trace 3: Positive Feedback Rate Line
+    # Line 1: Positive Feedback Rate %
     fig.add_trace(
         go.Scatter(
-            x=grp["Label"],
-            y=grp["Pos_Rate"],
+            x=m_df["Month_Label"],
+            y=m_df["Positive_Rate"],
             name=label_pos_rate,
             mode="lines+markers+text",
-            line=dict(color="#15803D", width=3.4),
-            marker=dict(size=9, color="#15803D", symbol="circle", line=dict(color="#FFFFFF", width=1.5)),
-            text=[f"{v:.0f}%" for v in grp["Pos_Rate"]],
+            line=dict(color="#15803D", width=3.5),
+            marker=dict(size=9, color="#15803D", line=dict(color="#FFFFFF", width=2)),
+            text=[f"{v:.0f}%" for v in m_df["Positive_Rate"]],
             textposition="top center",
-            textfont=dict(color="#15803D", size=11, family="Inter, sans-serif"),
-            customdata=customdata,
-            hovertemplate=hovertemplate_base,
+            textfont=dict(size=11, color="#15803D", family="Inter, 'Noto Sans Devanagari', sans-serif"),
+            cliponaxis=False,
+            hovertemplate="<b>%{x}</b><br>" + f"{label_pos_rate}: " + "<b>%{y:.1f}%</b><extra></extra>",
         ),
         secondary_y=True,
     )
 
-    # Trace 4: Special Closed Rate Line
+    # Line 2: Special Closed Rate %
     fig.add_trace(
         go.Scatter(
-            x=grp["Label"],
-            y=grp["Spec_Rate"],
+            x=m_df["Month_Label"],
+            y=m_df["Special_Rate"],
             name=label_spec_rate,
             mode="lines+markers+text",
-            line=dict(color="#991B1B", width=2.8, dash="dash"),
-            marker=dict(size=8, color="#991B1B", symbol="diamond", line=dict(color="#FFFFFF", width=1.5)),
-            text=[f"{v:.0f}%" for v in grp["Spec_Rate"]],
+            line=dict(color="#DC2626", width=3, dash="dot"),
+            marker=dict(size=8, symbol="square", color="#DC2626", line=dict(color="#FFFFFF", width=1.5)),
+            text=[f"{v:.0f}%" for v in m_df["Special_Rate"]],
             textposition="bottom center",
-            textfont=dict(color="#991B1B", size=11, family="Inter, sans-serif"),
-            customdata=customdata,
-            hovertemplate=hovertemplate_base,
+            textfont=dict(size=11, color="#DC2626", family="Inter, 'Noto Sans Devanagari', sans-serif"),
+            cliponaxis=False,
+            hovertemplate="<b>%{x}</b><br>" + f"{label_spec_rate}: " + "<b>%{y:.1f}%</b><extra></extra>",
         ),
         secondary_y=True,
     )
 
-    fig = _style_fig(fig, default_title, height=450, margin=dict(l=16, r=16, t=55, b=90))
-
+    fig = _style_fig(fig, title, height=470, margin=dict(l=20, r=30, t=75, b=50))
     fig.update_layout(
-        barmode="overlay" if is_overlay else "group",
+        barmode="group",
         legend=dict(
             orientation="h",
-            yanchor="top",
-            y=-0.22,
-            xanchor="center",
-            x=0.5,
+            yanchor="bottom",
+            y=1.04,
+            xanchor="left",
+            x=0.0,
             title=None,
             font=dict(size=11),
         ),
     )
 
-    y_max = grp["Total"].max() if len(grp) else 100
+    y_max = m_df["Total"].max() if len(m_df) else 100
     fig.update_yaxes(
-        title_text="शिकायत संख्या (Volume)" if lang == "hi" else "Complaints Volume",
-        range=[0, y_max * 1.35],
         secondary_y=False,
         showgrid=True,
         gridcolor="#F1F5F9",
+        range=[0, y_max * 1.25],
+        title=dict(text="शिकायतों की संख्या" if lang == "hi" else "Complaints Count", font=dict(size=11, color="#475569")),
+        tickfont=dict(color="#475569", size=11),
     )
     fig.update_yaxes(
-        title_text="दर प्रतिशत (%)" if lang == "hi" else "Rate % (of Disposed)",
-        range=[0, 115],
-        ticksuffix="%",
         secondary_y=True,
         showgrid=False,
+        range=[0, 115],
+        tickvals=[0, 20, 40, 60, 80, 100],
+        ticktext=["0%", "20%", "40%", "60%", "80%", "100%"],
+        title=dict(text="दर प्रतिशत (%)" if lang == "hi" else "Rate (%)", font=dict(size=11, color="#475569")),
+        tickfont=dict(color="#475569", size=11),
+    )
+    fig.update_xaxes(
+        showgrid=False,
+        tickfont=dict(color="#1E293B", size=12),
+        linecolor="#CBD5E1",
     )
     return fig
 
