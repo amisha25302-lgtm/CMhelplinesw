@@ -886,15 +886,15 @@ def main() -> None:
                             </div>
                             <div style="background:#FFFBEB; border:1px solid #FDE68A; padding:0.5rem 0.55rem; border-radius:8px;">
                                 <div style="font-size:0.70rem; color:#B45309; text-transform:uppercase; font-weight:600;">{"पुष्टि लंबित" if lang=="hi" else "Feedback Due"}</div>
-                                <div style="font-size:1.15rem; font-weight:700; color:#B45309;">{int(d_val['Feedback_Pending']):,}</div>
+                                <div style="font-size:1.15rem; font-weight:700; color:#B45309;">{int(d_val.get('Feedback Pending', d_val.get('Feedback_Pending', 0))):,}</div>
                             </div>
                             <div style="background:#FEF2F2; border:1px solid #FECACA; padding:0.5rem 0.55rem; border-radius:8px;">
                                 <div style="font-size:0.70rem; color:#991B1B; text-transform:uppercase; font-weight:600;">{"लंबित" if lang=="hi" else "Pending"}</div>
-                                <div style="font-size:1.15rem; font-weight:700; color:#991B1B;">{int(d_val['Pending']):,}</div>
+                                <div style="font-size:1.15rem; font-weight:700; color:#991B1B;">{int(d_val.get('Pending', 0)):,}</div>
                             </div>
                             <div style="background:#FEF2F2; border:1px solid #FECACA; padding:0.5rem 0.55rem; border-radius:8px;">
                                 <div style="font-size:0.70rem; color:#991B1B; text-transform:uppercase; font-weight:600;">{"समय-सीमा पार" if lang=="hi" else "SLA Breached"}</div>
-                                <div style="font-size:1.15rem; font-weight:700; color:#991B1B;">{int(d_val['SLA_Breached']):,}</div>
+                                <div style="font-size:1.15rem; font-weight:700; color:#991B1B;">{int(d_val.get('SLA Breached', d_val.get('SLA_Breached', 0))):,}</div>
                             </div>
                         </div>
                     </div>
