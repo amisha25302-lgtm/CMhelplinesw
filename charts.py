@@ -10,6 +10,7 @@ from pathlib import Path
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 
 from data_loader import LEVEL_ORDER, STATUS_ORDER
 from i18n import t, translate_area, translate_sla, translate_status
@@ -264,6 +265,192 @@ def chart_intake_trend(
         ),
         xaxis_title="शिकायत तिथि" if lang == "hi" else "Complaint Date",
         yaxis_title="दर्ज शिकायतें" if lang == "hi" else "Complaints Registered",
+    )
+    return fig
+
+
+def chart_monthly_feedback_trend(
+    df: pd.DataFrame,
+    freq: str = "M",
+    bar_mode: str = "overlay",
+    lang: str = "en",
+) -> go.Figure:
+    """Executive Dual-Axis Combo Chart: Intake Volume vs. Positive Feedback & Special Closed Rates.
+
+    Mirrors leadership review format showing Total Complaints, Special Closed counts,
+    and the trends of Positive Feedback Rate % and Special Closed Rate % among disposed cases.
+    """
+    trend_df = df.dropna(subset=["Complaint Date Parsed"]).copy()
+    if lang == "hi":
+        freq_title = "मासिक" if freq == "M" else "साप्ताहिक"
+        default_title = f"{freq_title}, Special Closed, Positive Feedback दर एवं Special Closed दर"
+    else:
+        freq_title = "Monthly" if freq == "M" else "Weekly"
+        default_title = f"{freq_title} Intake, Special Closed, Positive Feedback Rate & Special Closed Rate"
+
+    if trend_df.empty:
+        return _style_fig(go.Figure(), default_title, height=450)
+
+    trend_df["Period"] = trend_df["Complaint Date Parsed"].dt.to_period(freq)
+
+    grp = (
+        trend_df.groupby("Period")
+        .agg(
+            Total=("Token Number", "count"),
+            Pos=("Is Positive Closed", "sum"),
+            Spec=("Is Special Closed", "sum"),
+            Resolved=("Is Feedback Pending", "sum"),
+            Pending=("Is Pending", "sum"),
+        )
+        .reset_index()
+    )
+
+    grp["Disposed"] = grp["Pos"] + grp["Spec"]
+    grp["Pos_Rate"] = (grp["Pos"] / grp["Disposed"].replace(0, pd.NA) * 100).fillna(0.0).round(1)
+    grp["Spec_Rate"] = (grp["Spec"] / grp["Disposed"].replace(0, pd.NA) * 100).fillna(0.0).round(1)
+    grp = grp.sort_values("Period").reset_index(drop=True)
+
+    month_hi = {
+        1: "जनवरी", 2: "फ़रवरी", 3: "मार्च", 4: "अप्रैल", 5: "मई", 6: "जून",
+        7: "जुलाई", 8: "अगस्त", 9: "सितंबर", 10: "अक्टूबर", 11: "नवंबर", 12: "दिसंबर"
+    }
+
+    if freq == "M":
+        if lang == "hi":
+            grp["Label"] = grp["Period"].apply(lambda p: f"{month_hi.get(p.month, str(p.month))}")
+        else:
+            grp["Label"] = grp["Period"].apply(lambda p: p.strftime("%b %Y"))
+    else:
+        if lang == "hi":
+            grp["Label"] = grp["Period"].apply(lambda p: f"सप्ताह {p.start_time.strftime('%d %b')}")
+        else:
+            grp["Label"] = grp["Period"].apply(lambda p: f"Wk {p.start_time.strftime('%d %b')}")
+
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+
+    label_received = "प्राप्त शिकायतें" if lang == "hi" else "Total Inflow"
+    label_special = "Special Closed"
+    label_pos_rate = "Positive Feedback दर (निराकृत में %)" if lang == "hi" else "Positive Feedback Rate (% of Disposed)"
+    label_spec_rate = "Special Closed दर (निराकृत में %)" if lang == "hi" else "Special Closed Rate (% of Disposed)"
+
+    is_overlay = bar_mode == "overlay"
+    width_outer = 0.52 if is_overlay else None
+    width_inner = 0.32 if is_overlay else None
+
+    # Hover data packing
+    customdata = grp[["Total", "Disposed", "Pos", "Pos_Rate", "Spec", "Spec_Rate", "Pending"]].values
+
+    hovertemplate_base = (
+        "<b>%{x}</b><br>"
+        + ("📥 प्राप्त शिकायतें: <b>%{customdata[0]:,}</b><br>" if lang == "hi" else "📥 Total Inflow: <b>%{customdata[0]:,}</b><br>")
+        + ("✅ कुल निराकृत: <b>%{customdata[1]:,}</b><br>" if lang == "hi" else "✅ Total Disposed: <b>%{customdata[1]:,}</b><br>")
+        + ("🟢 Positive Feedback: <b>%{customdata[2]:,} (%{customdata[3]:.1f}%)</b><br>" if lang == "hi" else "🟢 Positive Feedback: <b>%{customdata[2]:,} (%{customdata[3]:.1f}%)</b><br>")
+        + ("🟣 Special Closed: <b>%{customdata[4]:,} (%{customdata[5]:.1f}%)</b><br>" if lang == "hi" else "🟣 Special Closed: <b>%{customdata[4]:,} (%{customdata[5]:.1f}%)</b><br>")
+        + ("⏳ सक्रिय लंबित: <b>%{customdata[6]:,}</b><extra></extra>" if lang == "hi" else "⏳ Active Pending: <b>%{customdata[6]:,}</b><extra></extra>")
+    )
+
+    # Trace 1: Total Received Complaints Bar
+    fig.add_trace(
+        go.Bar(
+            x=grp["Label"],
+            y=grp["Total"],
+            name=label_received,
+            marker_color="#93C5FD",
+            marker_line=dict(color="#3B82F6", width=1.2),
+            opacity=0.65 if is_overlay else 0.85,
+            width=width_outer,
+            text=[f"{int(v):,}" for v in grp["Total"]],
+            textposition="outside",
+            cliponaxis=False,
+            customdata=customdata,
+            hovertemplate=hovertemplate_base,
+        ),
+        secondary_y=False,
+    )
+
+    # Trace 2: Special Closed Bar
+    fig.add_trace(
+        go.Bar(
+            x=grp["Label"],
+            y=grp["Spec"],
+            name=label_special,
+            marker_color="#C2410C",
+            marker_line=dict(color="#9A3412", width=1),
+            width=width_inner,
+            text=[f"{int(v):,}" for v in grp["Spec"]],
+            textposition="inside" if is_overlay else "outside",
+            textfont=dict(color="#FFFFFF" if is_overlay else "#C2410C", size=11, family="Inter, sans-serif"),
+            customdata=customdata,
+            hovertemplate=hovertemplate_base,
+        ),
+        secondary_y=False,
+    )
+
+    # Trace 3: Positive Feedback Rate Line
+    fig.add_trace(
+        go.Scatter(
+            x=grp["Label"],
+            y=grp["Pos_Rate"],
+            name=label_pos_rate,
+            mode="lines+markers+text",
+            line=dict(color="#15803D", width=3.4),
+            marker=dict(size=9, color="#15803D", symbol="circle", line=dict(color="#FFFFFF", width=1.5)),
+            text=[f"{v:.0f}%" for v in grp["Pos_Rate"]],
+            textposition="top center",
+            textfont=dict(color="#15803D", size=11, family="Inter, sans-serif"),
+            customdata=customdata,
+            hovertemplate=hovertemplate_base,
+        ),
+        secondary_y=True,
+    )
+
+    # Trace 4: Special Closed Rate Line
+    fig.add_trace(
+        go.Scatter(
+            x=grp["Label"],
+            y=grp["Spec_Rate"],
+            name=label_spec_rate,
+            mode="lines+markers+text",
+            line=dict(color="#991B1B", width=2.8, dash="dash"),
+            marker=dict(size=8, color="#991B1B", symbol="diamond", line=dict(color="#FFFFFF", width=1.5)),
+            text=[f"{v:.0f}%" for v in grp["Spec_Rate"]],
+            textposition="bottom center",
+            textfont=dict(color="#991B1B", size=11, family="Inter, sans-serif"),
+            customdata=customdata,
+            hovertemplate=hovertemplate_base,
+        ),
+        secondary_y=True,
+    )
+
+    fig = _style_fig(fig, default_title, height=450, margin=dict(l=16, r=16, t=55, b=90))
+
+    fig.update_layout(
+        barmode="overlay" if is_overlay else "group",
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.22,
+            xanchor="center",
+            x=0.5,
+            title=None,
+            font=dict(size=11),
+        ),
+    )
+
+    y_max = grp["Total"].max() if len(grp) else 100
+    fig.update_yaxes(
+        title_text="शिकायत संख्या (Volume)" if lang == "hi" else "Complaints Volume",
+        range=[0, y_max * 1.35],
+        secondary_y=False,
+        showgrid=True,
+        gridcolor="#F1F5F9",
+    )
+    fig.update_yaxes(
+        title_text="दर प्रतिशत (%)" if lang == "hi" else "Rate % (of Disposed)",
+        range=[0, 115],
+        ticksuffix="%",
+        secondary_y=True,
+        showgrid=False,
     )
     return fig
 

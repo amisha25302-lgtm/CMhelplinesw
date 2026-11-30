@@ -13,6 +13,7 @@ from charts import (
     chart_district_ranking,
     chart_intake_trend,
     chart_level_escalation,
+    chart_monthly_feedback_trend,
     chart_officer_bottleneck,
     chart_pending_aging_by_level,
     chart_sla_breach_heatmap,
@@ -691,35 +692,77 @@ def main() -> None:
 
         st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
 
-        # Full-width intake trend graph for maximum clarity and visibility
-        f_col1, f_col2, _ = st.columns([1, 1.25, 2])
-        with f_col1:
-            freq_opts = [t("weekly", lang), t("daily", lang)]
-            freq_opt = st.radio(
+        # Full-width Executive Feedback & Special Closed Trend Analysis (User Requested Layout)
+        t_col1, t_col2, t_col3 = st.columns([1.5, 1.2, 1.3])
+        with t_col1:
+            chart_type_opts = [
+                ("🎯 Special Closed & Feedback Rates" if lang == "en" else "🎯 विशेष निराकरण व फीडबैक दर"),
+                ("📊 Detailed Status Inflow" if lang == "en" else "📊 विस्तृत स्थिति आवक"),
+            ]
+            sel_chart_type = st.radio(
+                ("Chart Mode" if lang == "en" else "विश्लेषण प्रारूप"),
+                [c for c in chart_type_opts],
+                horizontal=True,
+                key="lead_trend_mode",
+            )
+        is_feedback_chart = "Special Closed" in sel_chart_type or "विशेष" in sel_chart_type
+
+        with t_col2:
+            freq_opts = [
+                ("Monthly (मासिक)" if lang == "hi" else "Monthly"),
+                ("Weekly (साप्ताहिक)" if lang == "hi" else "Weekly"),
+            ]
+            sel_freq_str = st.radio(
                 t("trend_granularity", lang),
                 freq_opts,
                 horizontal=True,
                 key="trend_gran",
             )
-        with f_col2:
-            style_opts = [t("combo_bar_line", lang), t("pure_line", lang)]
-            style_opt = st.radio(
-                t("chart_view_mode", lang),
-                style_opts,
-                horizontal=True,
-                key="trend_style",
+            is_monthly = "Monthly" in sel_freq_str or "मासिक" in sel_freq_str
+
+        with t_col3:
+            if is_feedback_chart:
+                bar_style_opts = [
+                    ("Nested Overlay" if lang == "en" else "अधिरोपित बार"),
+                    ("Side-by-Side" if lang == "en" else "समानांतर बार"),
+                ]
+                sel_bar_style = st.radio(
+                    ("Bar Style" if lang == "en" else "बार प्रारूप"),
+                    bar_style_opts,
+                    horizontal=True,
+                    key="lead_bar_style",
+                )
+                bar_mode_val = "overlay" if ("Nested" in sel_bar_style or "अधिरोपित" in sel_bar_style) else "group"
+            else:
+                style_opts = [t("combo_bar_line", lang), t("pure_line", lang)]
+                sel_style_str = st.radio(
+                    t("chart_view_mode", lang),
+                    style_opts,
+                    horizontal=True,
+                    key="trend_style",
+                )
+                is_combo = sel_style_str == t("combo_bar_line", lang)
+
+        if is_feedback_chart:
+            st.plotly_chart(
+                chart_monthly_feedback_trend(
+                    fdf,
+                    freq="M" if is_monthly else "W",
+                    bar_mode=bar_mode_val,
+                    lang=lang,
+                ),
+                width="stretch",
             )
-        is_weekly = freq_opt == t("weekly", lang)
-        is_combo = style_opt == t("combo_bar_line", lang)
-        st.plotly_chart(
-            chart_intake_trend(
-                fdf,
-                freq="W" if is_weekly else "D",
-                lang=lang,
-                chart_style="combo" if is_combo else "line",
-            ),
-            width="stretch",
-        )
+        else:
+            st.plotly_chart(
+                chart_intake_trend(
+                    fdf,
+                    freq="M" if is_monthly else "W",
+                    lang=lang,
+                    chart_style="combo" if is_combo else "line",
+                ),
+                width="stretch",
+            )
 
         st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
 
