@@ -76,10 +76,78 @@ CUSTOM_CSS = """
         box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
         height: 100%;
     }
-    .kpi-card.green { border-top-color: #10B981; }
-    .kpi-card.amber { border-top-color: #F59E0B; }
-    .kpi-card.red { border-top-color: #EF4444; }
-    .kpi-card.indigo { border-top-color: #6366F1; }
+    .kpi-card.green { border-top-color: #15803D; }
+    .kpi-card.slate { border-top-color: #334155; }
+    .kpi-card.amber { border-top-color: #B45309; }
+    .kpi-card.red { border-top-color: #991B1B; }
+    .kpi-card.navy { border-top-color: #1E3A8A; }
+    .quality-bar-box {
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-left: 5px solid #1E3A8A;
+        border-radius: 10px;
+        padding: 0.95rem 1.25rem;
+        margin-bottom: 1.15rem;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    }
+    .quality-bar-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.65rem;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .quality-bar-title {
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: #0F172A;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .quality-bar-sub {
+        font-size: 0.84rem;
+        color: #1E293B;
+        font-weight: 600;
+    }
+    .quality-track {
+        display: flex;
+        height: 24px;
+        width: 100%;
+        border-radius: 6px;
+        overflow: hidden;
+        margin-bottom: 0.65rem;
+        background: #E2E8F0;
+    }
+    .quality-seg {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #FFFFFF;
+        text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+        overflow: hidden;
+        white-space: nowrap;
+    }
+    .quality-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem;
+        font-size: 0.80rem;
+        color: #475569;
+    }
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        display: inline-block;
+    }
     .kpi-label {
         font-size: 0.78rem;
         font-weight: 600;
@@ -192,6 +260,8 @@ def build_district_summary(df: pd.DataFrame, lang: str = "en") -> pd.DataFrame:
 
     grp["Disposal %"] = ((grp["Closed_Positive"] + grp["Special_Closed"]) / grp["Total"] * 100).round(1)
     grp["Positive Rate %"] = (grp["Closed_Positive"] / grp["Total"] * 100).round(1)
+    grp["Special Closed %"] = (grp["Special_Closed"] / grp["Total"] * 100).round(1)
+    grp["Feedback Pending %"] = (grp["Feedback_Pending"] / grp["Total"] * 100).round(1)
     grp["Pending %"] = (grp["Pending"] / grp["Total"] * 100).round(1)
     grp["SLA Breach % (of Pending)"] = (
         (grp["SLA_Breached"] / grp["Pending"].replace(0, pd.NA)) * 100
@@ -207,8 +277,10 @@ def build_district_summary(df: pd.DataFrame, lang: str = "en") -> pd.DataFrame:
             "Pending": "लंबित शिकायतें",
             "SLA_Breached": "समय-सीमा पार",
             "L3_L4_Count": "उच्च स्तर पर (L3/L4)",
-            "Disposal %": "निराकरण दर %",
             "Positive Rate %": "संतुष्ट दर %",
+            "Special Closed %": "विशेष निराकरण %",
+            "Feedback Pending %": "पुष्टि लंबित %",
+            "Disposal %": "निराकरण दर %",
             "Pending %": "लंबित %",
             "SLA Breach % (of Pending)": "समय-सीमा पार %",
             "Avg Pending Age (d)": "औसत लंबित दिन",
@@ -220,6 +292,9 @@ def build_district_summary(df: pd.DataFrame, lang: str = "en") -> pd.DataFrame:
             "Feedback_Pending": "Feedback Pending",
             "SLA_Breached": "SLA Breached",
             "L3_L4_Count": "Escalated (L3/L4)",
+            "Positive Rate %": "Positive Rate %",
+            "Special Closed %": "Special Closed %",
+            "Feedback Pending %": "Feedback Pending %",
         }
     grp = grp.rename(columns=rename_dict)
     sort_col = "कुल शिकायतें (Total)" if lang == "hi" else "Total"
@@ -241,11 +316,13 @@ def build_executive_brief(df: pd.DataFrame, dist_df: pd.DataFrame, lang: str = "
     disposal_pct = (pos_closed + spec_closed) / total * 100
     pos_pct = pos_closed / total * 100
     pend_pct = pending_cnt / total * 100
+    sat_pct = (pos_closed / (pos_closed + spec_closed) * 100) if (pos_closed + spec_closed) else 0.0
 
     if lang == "hi":
         bullets = [
-            f"<b>कुल निराकरण स्थिति:</b> कुल <b>{total:,}</b> शिकायतों में से <b>{pos_closed + spec_closed:,} ({disposal_pct:.1f}%)</b> का निराकरण हो चुका है "
-            f"(<b>{pos_pct:.1f}%</b> मामलों में नागरिक संतुष्टि प्राप्त हुई; <b>{spec_closed:,}</b> विशेष निराकृत हैं) तथा <b>{fb_pending:,}</b> मामलों में नागरिक पुष्टि प्रतीक्षित है।",
+            f"<b>नागरिक संतुष्टि एवं निराकरण गुणवत्ता (Secretary's Audit):</b> कुल <b>{total:,}</b> शिकायतों में से <b>{pos_closed:,} ({pos_pct:.1f}%)</b> मामलों में नागरिकों ने <b>संतुष्ट फीडबैक</b> दिया। "
+            f"निस्तारित मामलों में संतुष्टि अनुपात <b>{sat_pct:.1f}%</b> है, जबकि <b>{spec_closed:,} ({spec_closed/total*100:.1f}%)</b> मामले <b>विशेष निराकृत (Special Closed / असंतोष)</b> के तहत बंद किए गए। "
+            f"इसके अतिरिक्त <b>{fb_pending:,} ({fb_pending/total*100:.1f}%)</b> मामलों में अधिकारी कार्यवाही पूर्ण हो चुकी है व नागरिक पुष्टि कॉल प्रतीक्षित है।",
         ]
         if pending_cnt > 0:
             breach_pct = breached_cnt / pending_cnt * 100
@@ -285,8 +362,9 @@ def build_executive_brief(df: pd.DataFrame, dist_df: pd.DataFrame, lang: str = "
 
     # English bullets
     bullets = [
-        f"<b>Overall Resolution:</b> Out of <b>{total:,}</b> grievances, <b>{pos_closed + spec_closed:,} ({disposal_pct:.1f}%)</b> are disposed "
-        f"(<b>{pos_pct:.1f}%</b> with citizen positive feedback; <b>{spec_closed:,}</b> special closed) and <b>{fb_pending:,}</b> await citizen feedback.",
+        f"<b>Resolution Quality & Citizen Feedback (Secretary's Audit):</b> Out of <b>{total:,}</b> total grievances, <b>{pos_closed:,} ({pos_pct:.1f}%)</b> achieved verified <b>Positive Citizen Feedback</b>. "
+        f"Among disposed cases, the satisfaction ratio is <b>{sat_pct:.1f}%</b>, while <b>{spec_closed:,} ({spec_closed / total * 100:.1f}%)</b> were closed under <b>Special Closed (Negative Feedback / Administrative Disposal)</b>. "
+        f"Another <b>{fb_pending:,} ({fb_pending / total * 100:.1f}%)</b> cases are marked resolved and currently await citizen feedback calls.",
     ]
     if pending_cnt > 0:
         breach_pct = breached_cnt / pending_cnt * 100
@@ -495,38 +573,86 @@ def main() -> None:
             t("kpi_total", lang),
             f"{total:,}",
             t("kpi_total_sub", lang, cc=cc_cnt, wp=wp_cnt),
-            accent="",
+            accent="navy",
         )
     with k2:
         render_kpi_card(
-            t("kpi_disposal", lang),
-            f"{disposal_rate:.1f}%",
-            t("kpi_disposal_sub", lang, pos=pos_closed, pos_pct=pos_rate, spec=spec_closed),
+            t("kpi_positive_closure", lang),
+            f"{pos_closed:,} ({pos_rate:.1f}%)",
+            t("kpi_positive_sub", lang, pct=pos_rate),
             accent="green",
         )
     with k3:
+        spec_pct = (spec_closed / total * 100)
         render_kpi_card(
-            t("kpi_awaiting_feedback", lang),
-            f"{fb_pending:,}",
-            t("kpi_fb_sub", lang, pct=fb_pending / total * 100),
-            accent="indigo",
+            t("kpi_special_closed", lang),
+            f"{spec_closed:,} ({spec_pct:.1f}%)",
+            t("kpi_special_sub", lang, pct=spec_pct),
+            accent="slate",
         )
     with k4:
+        fb_pct = (fb_pending / total * 100)
         render_kpi_card(
-            t("kpi_pending_backlog", lang),
-            f"{pending_cnt:,}",
-            t("kpi_pending_sub", lang, pct=pend_rate, avg=avg_pend_age, med=med_pend_age),
+            t("kpi_resolved_pending", lang),
+            f"{fb_pending:,} ({fb_pct:.1f}%)",
+            t("kpi_resolved_sub", lang, pct=fb_pct),
             accent="amber",
         )
     with k5:
         render_kpi_card(
-            t("kpi_sla_breached", lang),
-            f"{breached_cnt:,}",
+            t("kpi_pending_backlog", lang),
+            f"{pending_cnt:,} ({pend_rate:.1f}%)",
             t("kpi_breach_sub", lang, pct=breach_pct_pend),
             accent="red",
         )
 
-    st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
+    # Secretary's Resolution Quality & Citizen Feedback Audit Strip
+    sat_disposed_pct = (pos_closed / disposed * 100) if disposed else 0.0
+    spec_disposed_pct = (spec_closed / disposed * 100) if disposed else 0.0
+    pos_w = pos_closed / total * 100
+    spec_w = spec_closed / total * 100
+    fb_w = fb_pending / total * 100
+    pend_w = pending_cnt / total * 100
+
+    pos_txt = "संतुष्ट नागरिक" if lang == "hi" else "Positive Feedback"
+    spec_txt = "विशेष निराकृत (असंतोष)" if lang == "hi" else "Special Closed"
+    fb_txt = "पुष्टि प्रतीक्षित" if lang == "hi" else "Feedback Due"
+    pend_txt = "सक्रिय लंबित" if lang == "hi" else "Pending Backlog"
+
+    audit_title = t("quality_audit_title", lang)
+    audit_ratio = t("quality_audit_ratio", lang, sat_pct=sat_disposed_pct, spec_pct=spec_disposed_pct)
+
+    st.markdown(
+        f"""
+        <div class="quality-bar-box">
+            <div class="quality-bar-header">
+                <span class="quality-bar-title">🏛️ {audit_title}</span>
+                <span class="quality-bar-sub">🎯 <b>{audit_ratio}</b></span>
+            </div>
+            <div class="quality-track">
+                <div class="quality-seg" style="width: {pos_w:.2f}%; background: #15803D;" title="{pos_txt}: {pos_closed:,} ({pos_w:.1f}%)">
+                    {pos_w:.1f}%
+                </div>
+                <div class="quality-seg" style="width: {spec_w:.2f}%; background: #334155;" title="{spec_txt}: {spec_closed:,} ({spec_w:.1f}%)">
+                    {spec_w:.1f}%
+                </div>
+                <div class="quality-seg" style="width: {fb_w:.2f}%; background: #B45309;" title="{fb_txt}: {fb_pending:,} ({fb_w:.1f}%)">
+                    {fb_w:.1f}%
+                </div>
+                <div class="quality-seg" style="width: {pend_w:.2f}%; background: #991B1B;" title="{pend_txt}: {pending_cnt:,} ({pend_w:.1f}%)">
+                    {pend_w:.1f}%
+                </div>
+            </div>
+            <div class="quality-legend">
+                <div class="legend-item"><span class="legend-dot" style="background:#15803D;"></span> <b>{pos_txt}:</b> {pos_closed:,} ({pos_w:.1f}%)</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#334155;"></span> <b>{spec_txt}:</b> {spec_closed:,} ({spec_w:.1f}%)</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#B45309;"></span> <b>{fb_txt}:</b> {fb_pending:,} ({fb_w:.1f}%)</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#991B1B;"></span> <b>{pend_txt}:</b> {pending_cnt:,} ({pend_w:.1f}%)</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     dist_summary = build_district_summary(fdf, lang=lang)
 
@@ -622,18 +748,20 @@ def main() -> None:
         d1, d2 = st.columns([1.3, 1])
         with d1:
             map_metric_opts = [
+                "Positive Rate %",
+                "Special Closed %",
                 "Pending",
                 "SLA Breached",
                 "Total",
-                "Positive Rate %",
                 "Disposal %",
             ]
             map_metric_labels = {
+                "Positive Rate %": "संतुष्ट दर % (Positive Feedback %)" if lang == "hi" else "Positive Feedback %",
+                "Special Closed %": "विशेष निराकरण दर % (Special Closed %)" if lang == "hi" else "Special Closed % (Audit)",
                 "Pending": "लंबित शिकायतें (Pending)" if lang == "hi" else "Pending Backlog",
                 "SLA Breached": "समय-सीमा पार (SLA Breached)" if lang == "hi" else "SLA Breached",
                 "Total": "कुल शिकायतें (Total)" if lang == "hi" else "Total Complaints",
-                "Positive Rate %": "संतुष्ट दर % (Positive %)" if lang == "hi" else "Positive Rate %",
-                "Disposal %": "निराकरण दर % (Disposal %)" if lang == "hi" else "Disposal %",
+                "Disposal %": "कुल निराकरण दर % (Disposal %)" if lang == "hi" else "Overall Disposal %",
             }
             sel_map_metric = st.selectbox(
                 t("map_color_metric", lang),
@@ -698,24 +826,32 @@ def main() -> None:
                 div_name = CHHATTISGARH_DISTRICTS_GEO.get(active_d, ("", "", "", ""))[3 if lang == "hi" else 2]
                 st.markdown(
                     f"""
-                    <div style="background:#FFFFFF; border:1px solid #000000; border-left:5px solid #000000; border-radius:10px; padding:0.95rem; margin-top:0.3rem; margin-bottom:0.75rem;">
-                        <h4 style="margin:0; color:#000000; font-size:1.05rem;">🏛️ {active_d} <span style="font-size:0.85rem; color:#475569;">({div_name})</span></h4>
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-top:0.6rem;">
-                            <div style="background:#F8FAFC; border:1px solid #CBD5E1; padding:0.5rem 0.65rem; border-radius:8px;">
-                                <div style="font-size:0.75rem; color:#64748B; text-transform:uppercase;">{"कुल दर्ज" if lang=="hi" else "Total Inflow"}</div>
-                                <div style="font-size:1.3rem; font-weight:700; color:#000000;">{int(d_val['Total']):,}</div>
+                    <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-left:5px solid #1E3A8A; border-radius:10px; padding:0.95rem; margin-top:0.3rem; margin-bottom:0.75rem; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+                        <h4 style="margin:0; color:#0F172A; font-size:1.05rem;">🏛️ {active_d} <span style="font-size:0.85rem; color:#475569;">({div_name})</span></h4>
+                        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.45rem; margin-top:0.65rem;">
+                            <div style="background:#F8FAFC; border:1px solid #CBD5E1; padding:0.5rem 0.55rem; border-radius:8px;">
+                                <div style="font-size:0.70rem; color:#64748B; text-transform:uppercase; font-weight:600;">{"कुल दर्ज" if lang=="hi" else "Total Inflow"}</div>
+                                <div style="font-size:1.15rem; font-weight:700; color:#0F172A;">{int(d_val['Total']):,}</div>
                             </div>
-                            <div style="background:#ECFDF5; border:1px solid #A7F3D0; padding:0.5rem 0.65rem; border-radius:8px;">
-                                <div style="font-size:0.75rem; color:#059669; text-transform:uppercase;">{"संतुष्ट दर %" if lang=="hi" else "Positive %"}</div>
-                                <div style="font-size:1.3rem; font-weight:700; color:#059669;">{d_val['Positive Rate %']:.1f}%</div>
+                            <div style="background:#F0FDF4; border:1px solid #BBF7D0; padding:0.5rem 0.55rem; border-radius:8px;">
+                                <div style="font-size:0.70rem; color:#15803D; text-transform:uppercase; font-weight:600;">{"संतुष्ट नागरिक" if lang=="hi" else "Positive %"}</div>
+                                <div style="font-size:1.15rem; font-weight:700; color:#15803D;">{d_val['Positive Rate %']:.1f}%</div>
                             </div>
-                            <div style="background:#FEF3C7; border:1px solid #FDE68A; padding:0.5rem 0.65rem; border-radius:8px;">
-                                <div style="font-size:0.75rem; color:#D97706; text-transform:uppercase;">{"लंबित बैकलाग" if lang=="hi" else "Pending"}</div>
-                                <div style="font-size:1.3rem; font-weight:700; color:#D97706;">{int(d_val['Pending']):,}</div>
+                            <div style="background:#F1F5F9; border:1px solid #CBD5E1; padding:0.5rem 0.55rem; border-radius:8px;">
+                                <div style="font-size:0.70rem; color:#334155; text-transform:uppercase; font-weight:600;">{"विशेष निराकृत" if lang=="hi" else "Special %"}</div>
+                                <div style="font-size:1.15rem; font-weight:700; color:#334155;">{d_val['Special Closed %']:.1f}%</div>
                             </div>
-                            <div style="background:#FEE2E2; border:1px solid #FECACA; padding:0.5rem 0.65rem; border-radius:8px;">
-                                <div style="font-size:0.75rem; color:#DC2626; text-transform:uppercase;">{"समय-सीमा पार" if lang=="hi" else "SLA Breached"}</div>
-                                <div style="font-size:1.3rem; font-weight:700; color:#DC2626;">{int(d_val['SLA Breached']):,}</div>
+                            <div style="background:#FFFBEB; border:1px solid #FDE68A; padding:0.5rem 0.55rem; border-radius:8px;">
+                                <div style="font-size:0.70rem; color:#B45309; text-transform:uppercase; font-weight:600;">{"पुष्टि लंबित" if lang=="hi" else "Feedback Due"}</div>
+                                <div style="font-size:1.15rem; font-weight:700; color:#B45309;">{int(d_val['Feedback_Pending']):,}</div>
+                            </div>
+                            <div style="background:#FEF2F2; border:1px solid #FECACA; padding:0.5rem 0.55rem; border-radius:8px;">
+                                <div style="font-size:0.70rem; color:#991B1B; text-transform:uppercase; font-weight:600;">{"लंबित" if lang=="hi" else "Pending"}</div>
+                                <div style="font-size:1.15rem; font-weight:700; color:#991B1B;">{int(d_val['Pending']):,}</div>
+                            </div>
+                            <div style="background:#FEF2F2; border:1px solid #FECACA; padding:0.5rem 0.55rem; border-radius:8px;">
+                                <div style="font-size:0.70rem; color:#991B1B; text-transform:uppercase; font-weight:600;">{"समय-सीमा पार" if lang=="hi" else "SLA Breached"}</div>
+                                <div style="font-size:1.15rem; font-weight:700; color:#991B1B;">{int(d_val['SLA_Breached']):,}</div>
                             </div>
                         </div>
                     </div>
@@ -724,21 +860,19 @@ def main() -> None:
                 )
 
             rank_metric_opts = [
+                "Positive Rate %",
+                "Special Closed %",
                 "Pending",
                 "SLA Breached",
-                "Pending %",
-                "Avg Pending Age (d)",
                 "Total",
-                "Positive Rate %",
                 "Disposal %",
             ]
             metric_label_map = {
-                "Pending": "लंबित शिकायतें (Pending)" if lang == "hi" else "Pending",
+                "Positive Rate %": "संतुष्ट दर % (Positive %)" if lang == "hi" else "Positive Feedback Rate %",
+                "Special Closed %": "विशेष निराकृत % (Special %)" if lang == "hi" else "Special Closed %",
+                "Pending": "लंबित शिकायतें (Pending)" if lang == "hi" else "Pending Backlog",
                 "SLA Breached": "समय-सीमा पार (SLA Breached)" if lang == "hi" else "SLA Breached",
-                "Pending %": "लंबित % (Pending %)" if lang == "hi" else "Pending %",
-                "Avg Pending Age (d)": "औसत लंबित दिन (Avg Age)" if lang == "hi" else "Avg Pending Age (d)",
-                "Total": "कुल संख्या (Total)" if lang == "hi" else "Total",
-                "Positive Rate %": "संतुष्ट दर % (Positive %)" if lang == "hi" else "Positive Rate %",
+                "Total": "कुल संख्या (Total)" if lang == "hi" else "Total Complaints",
                 "Disposal %": "निराकरण दर % (Disposal %)" if lang == "hi" else "Disposal %",
             }
             rank_metric = st.selectbox(
@@ -1012,9 +1146,9 @@ def main() -> None:
                 orientation="h",
                 barmode="group",
                 color_discrete_map={
-                    pos_label: "#10B981",
-                    spec_label: "#6366F1",
-                    pend_label: "#EF4444",
+                    pos_label: "#15803D",
+                    spec_label: "#334155",
+                    pend_label: "#991B1B",
                 },
                 custom_data=["Scheme Base"],
             )

@@ -121,6 +121,38 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "en": "Disposal Rate",
         "hi": "कुल निराकरण दर",
     },
+    "kpi_positive_closure": {
+        "en": "Positive Citizen Feedback",
+        "hi": "संतुष्ट नागरिक निराकरण",
+    },
+    "kpi_positive_sub": {
+        "en": "{pct:.1f}% verified satisfied via Call Center",
+        "hi": "{pct:.1f}% मामलों में नागरिक संतुष्टि प्रमाणित",
+    },
+    "kpi_special_closed": {
+        "en": "Special Closed / Negative",
+        "hi": "विशेष निराकृत (असंतोष/प्रशासनिक)",
+    },
+    "kpi_special_sub": {
+        "en": "{pct:.1f}% closed without positive feedback (Audit)",
+        "hi": "कुल का {pct:.1f}% बिना संतुष्टि निस्तारित (समीक्षाधीन)",
+    },
+    "kpi_resolved_pending": {
+        "en": "Resolved (Feedback Pending)",
+        "hi": "निराकृत (पुष्टि प्रतीक्षित)",
+    },
+    "kpi_resolved_sub": {
+        "en": "Action complete, verification call in queue ({pct:.1f}%)",
+        "hi": "कार्यवाही पूर्ण, नागरिक सत्यापन कॉल प्रतीक्षित ({pct:.1f}%)",
+    },
+    "quality_audit_title": {
+        "en": "Secretary's Feedback Quality & Disposal Audit",
+        "hi": "सचिवीय निराकरण गुणवत्ता एवं नागरिक फीडबैक समीक्षा",
+    },
+    "quality_audit_ratio": {
+        "en": "Disposal Quality Ratio: {sat_pct:.1f}% Positive Feedback vs. {spec_pct:.1f}% Special Closed",
+        "hi": "निराकरण गुणवत्ता अनुपात: {sat_pct:.1f}% संतुष्ट नागरिक vs. {spec_pct:.1f}% विशेष निराकृत",
+    },
     "kpi_awaiting_feedback": {
         "en": "Awaiting Feedback",
         "hi": "फीडबैक हेतु लंबित",

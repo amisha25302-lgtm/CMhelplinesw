@@ -15,23 +15,23 @@ from data_loader import LEVEL_ORDER, STATUS_ORDER
 from i18n import t, translate_area, translate_sla, translate_status
 
 STATUS_COLORS = {
-    "Closed (Positive Feedback)": "#10B981",
-    "Resolved (Feedback Pending)": "#F59E0B",
-    "Special Closed": "#6366F1",
-    "Special Close Request Raised": "#EC4899",
-    "Pending Complaints": "#EF4444",
+    "Closed (Positive Feedback)": "#15803D",        # Formal Forest Green (Citizen Satisfied)
+    "Resolved (Feedback Pending)": "#B45309",       # Formal Antique Amber (Callback Due)
+    "Special Closed": "#334155",                    # Formal Slate Navy (Admin / Negative Feedback)
+    "Special Close Request Raised": "#831843",      # Formal Deep Plum / Burgundy (Review Due)
+    "Pending Complaints": "#991B1B",                # Formal Crimson / Brick Red (Active Backlog)
 }
 
 SLA_COLORS = {
-    "SLA Breached": "#DC2626",
-    "Critical (<=3d left)": "#F59E0B",
-    "Within SLA": "#0EA5E9",
+    "SLA Breached": "#991B1B",
+    "Critical (<=3d left)": "#B45309",
+    "Within SLA": "#0369A1",
 }
 
 AREA_COLORS = {
-    "Rural": "#0D9488",
-    "Urban": "#2563EB",
-    "State / Institutional": "#7C3AED",
+    "Rural": "#0F766E",
+    "Urban": "#1E40AF",
+    "State / Institutional": "#475569",
 }
 
 BASE_LAYOUT = dict(
@@ -408,6 +408,8 @@ def chart_chhattisgarh_state_map(
     scale = (
         "Greens"
         if ("Positive" in metric or "Disposal" in metric)
+        else "Purples"
+        if ("Special" in metric)
         else "Reds"
         if ("Breach" in metric or "Pending" in metric)
         else "Blues"
@@ -429,11 +431,15 @@ def chart_chhattisgarh_state_map(
                 state_geo = json.load(f)
 
             metric_label = (
-                "लंबित शिकायतें"
+                ("संतुष्ट निराकरण दर %" if lang == "hi" else "Positive Feedback %")
+                if "Positive" in metric
+                else ("विशेष निराकरण दर %" if lang == "hi" else "Special Closed %")
+                if "Special" in metric
+                else ("लंबित शिकायतें" if lang == "hi" else "Pending Backlog")
                 if "Pending" in metric
-                else "समय-सीमा पार"
+                else ("समय-सीमा पार" if lang == "hi" else "SLA Breached")
                 if "Breach" in metric
-                else "कुल शिकायतें"
+                else ("कुल शिकायतें" if lang == "hi" else "Total Complaints")
                 if "Total" in metric
                 else metric
             )
@@ -620,9 +626,11 @@ def chart_district_ranking(
 
     color = "#1E3A8A"
     if "Pending" in metric or "Breach" in metric or "Age" in metric or "लंबित" in metric or "पार" in metric:
-        color = "#DC2626"
+        color = "#991B1B"
     elif "Positive" in metric or "Disposal" in metric or "संतुष्ट" in metric or "निराकरण" in metric:
-        color = "#059669"
+        color = "#15803D"
+    elif "Special" in metric or "विशेष" in metric:
+        color = "#334155"
 
     is_pct = "%" in metric
     text_vals = [f"{v:.1f}%" if is_pct else f"{int(v):,}" for v in ranked[metric]]
@@ -658,7 +666,7 @@ def chart_pending_aging_by_level(pending_df: pd.DataFrame, lang: str = "en") -> 
         .size()
         .reset_index(name="Count")
     )
-    level_colors = {"L1": "#38BDF8", "L2": "#F59E0B", "L3": "#F97316", "L4": "#DC2626"}
+    level_colors = {"L1": "#0284C7", "L2": "#475569", "L3": "#C2410C", "L4": "#991B1B"}
     fig = px.bar(
         grouped,
         x="Age Bucket",
